@@ -1,4 +1,7 @@
 import User from "../models/User.js";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+import "dotenv/config";
 
 const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -10,7 +13,7 @@ export const register = async (req, res) => {
 
 		if (!name || !email || !password) {
 			return res.status(400).json({
-				message: "All fields are required",
+				message: `All fields are required`,
 				success: false
 			});
 		}
@@ -18,7 +21,7 @@ export const register = async (req, res) => {
 		// Validating Email Format with Regex
 		if (!EMAIL_PATTERN.test(email)) {
 
-			return res.status(400).json({
+			return res.status(422).json({
 				message: "Invalid email format. Please provide a valid email",
 				success: false
 			});
@@ -36,14 +39,21 @@ export const register = async (req, res) => {
 			});
 		}
 
+		const salt = await bcrypt.genSalt(12);
+		const hashedPassword = await bcrypt.hash(password, salt);
+
 		const user = await User.create({
 			name, 
 			email,
-			passwordHash: password
+			password: hashedPassword
 		});
 
 		// JWT Token creation 
-		const token = user.getSignedJwtToken();
+		const token = jwt.sign(
+			{ id: user._id },
+			process.env.JWT_SECRET,
+			{ expiresIn: '7d' }
+		)
 
 
 		// if user created successfully, it responsed with message and user's data
@@ -82,7 +92,7 @@ export const login = async (req, res) => {
 		// Validating Email Format with Regex
 		if (!EMAIL_PATTERN.test(email)) {
 
-			return res.status(400).json({
+			return res.status(422).json({
 				message: "Invalid email format. Please provide a valid email",
 				success: false
 			});
@@ -91,7 +101,7 @@ export const login = async (req, res) => {
 
 		const user = await User.findOne({
 			email
-		}).select("+passwordHash");
+		}).select("+password");
 
 		if (!user) {
 			return res.status(401).json({
@@ -100,7 +110,7 @@ export const login = async (req, res) => {
 			});
 		}
 
-		const authUser = await user.matchPassword(password);
+		const authUser = await await bcrypt.compare(password, user.password);
 
 		if (!authUser) {
 			return res.status(401).json({
@@ -110,7 +120,11 @@ export const login = async (req, res) => {
 		}
 
 		// JWT creation
-		const token = user.getSignedJwtToken();
+		const token = jwt.sign(
+			{ id: user._id },
+			process.env.JWT_SECRET,
+			{ expiresIn: '7d' }
+		)
 
 		return res.status(200).json({
 			message: "User logged in successfully",
