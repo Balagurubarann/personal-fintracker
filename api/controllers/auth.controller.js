@@ -110,7 +110,7 @@ export const login = async (req, res) => {
 			});
 		}
 
-		const authUser = await await bcrypt.compare(password, user.password);
+		const authUser = await bcrypt.compare(password, user.password);
 
 		if (!authUser) {
 			return res.status(401).json({
