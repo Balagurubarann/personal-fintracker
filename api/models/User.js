@@ -1,5 +1,7 @@
 import { Schema, model } from "mongoose";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import "dotenv/config";
 
 const userSchema = new Schema({
 
@@ -52,6 +54,21 @@ userSchema.pre('save', async (next) => {
 userSchema.methods.matchPassword = async (userEnteredPassword) => {
 
 	return await bcrypt.compare(userEnteredPassword, this.passwordHash);
+}
+
+
+/*
+	Sign JWT and returning the token
+*/
+
+userSchema.methods.getSignedJwtToken = () => {
+
+	return jwt.sign(
+		{ id: this._id },
+		process.env.JWT_SECRET,
+		{ expiresIn: '7d' }
+	)
+
 }
 
 
